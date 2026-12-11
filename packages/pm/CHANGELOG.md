@@ -13,7 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the spec's `< 1e12` discriminator. Linux CLI stores write epoch
   seconds, which rendered every `LAST_ACTIVITY` as `1970-01-21`, sorted
   those projects below every ms-stamped one, and dropped them from
-  `digest` windows.
+  `digest` windows. On such installs `registry.json` and the MCP rollup
+  now emit real `last_activity` values, and the first `digest
+  --incremental` after upgrading replays history once, because a cursor
+  saved before the fix holds a seconds-scale watermark.
 
 ## [0.1.2] - 2026-10-28
 

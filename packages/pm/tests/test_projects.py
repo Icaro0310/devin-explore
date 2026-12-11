@@ -9,6 +9,7 @@ from devin_pm.projects import (
     load_sessions,
     project_name,
 )
+from devin_pm.report import ms_to_date
 
 
 def test_project_name_strips_separators_and_trailing_slash():
@@ -163,32 +164,43 @@ def test_epoch_seconds_store_is_read_as_ms(workdir):
     from devin_internals.fixtures import create_sessions_db
 
     db = create_sessions_db(workdir / "linux.db", n_sessions=0)
+    # beta mixes a seconds row with an older ms row; alpha is ms only and
+    # older, so the expected order is not the alphabetical one.
     insert_session(
         db,
         sid="s-1",
-        working_directory=str(workdir / "alpha"),
+        working_directory=str(workdir / "beta"),
         created_at=1_796_925_771,
         last_activity_at=1_796_925_780,
     )
     insert_session(
         db,
-        sid="m-1",
+        sid="m-2",
         working_directory=str(workdir / "beta"),
+        created_at=1_796_900_000_000,
+        last_activity_at=1_796_900_000_000,
+    )
+    insert_session(
+        db,
+        sid="m-1",
+        working_directory=str(workdir / "alpha"),
         created_at=1_796_000_000_000,
         last_activity_at=1_796_000_000_500,
     )
 
     projects = group_sessions(load_sessions(db))
 
-    assert [p.name for p in projects] == ["alpha", "beta"]
-    alpha, beta = projects
-    session = alpha.sessions[0]
+    assert [p.name for p in projects] == ["beta", "alpha"]
+    beta, alpha = projects
+    assert [s.id for s in beta.sessions] == ["s-1", "m-2"]
+    session = beta.sessions[0]
     assert (session.created_at, session.last_activity_at) == (
         1_796_925_771_000,
         1_796_925_780_000,
     )
-    assert alpha.last_activity_at == 1_796_925_780_000
-    assert beta.last_activity_at == 1_796_000_000_500
+    assert beta.last_activity_at == 1_796_925_780_000
+    assert ms_to_date(beta.last_activity_at) == "2026-12-10"
+    assert alpha.last_activity_at == 1_796_000_000_500
 
 
 def test_epoch_ms_cutoff_boundary(workdir):

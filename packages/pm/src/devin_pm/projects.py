@@ -166,8 +166,9 @@ class Project:
         return sum(values) if values else None
 
 
-# Linux CLI stores write epoch seconds where Windows writes ms; the spec's
-# normative discriminator is ``< 1e12`` (SESSION-SURFACES §6.1).
+# sessions.db timestamps are epoch ms on some installs and epoch seconds on
+# others (Linux CLI stores seen in seconds); the spec's normative
+# discriminator is ``< 1e12`` (SESSION-SURFACES §6.1).
 _EPOCH_MS_CUTOFF = 1_000_000_000_000
 
 
