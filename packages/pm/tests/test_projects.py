@@ -153,3 +153,63 @@ def test_default_sessions_db_linux_returns_primary_when_missing(
 
 def test_group_empty():
     assert group_sessions([]) == []
+
+
+def test_epoch_seconds_store_is_read_as_ms(workdir):
+    """Linux CLI stores write epoch *seconds*; readers discriminate by
+    ``< 1e12`` (spec SESSION-SURFACES §6.1), so seconds come out as ms and
+    sort against ms rows on one scale."""
+    from conftest import insert_session
+    from devin_internals.fixtures import create_sessions_db
+
+    db = create_sessions_db(workdir / "linux.db", n_sessions=0)
+    insert_session(
+        db,
+        sid="s-1",
+        working_directory=str(workdir / "alpha"),
+        created_at=1_796_925_771,
+        last_activity_at=1_796_925_780,
+    )
+    insert_session(
+        db,
+        sid="m-1",
+        working_directory=str(workdir / "beta"),
+        created_at=1_796_000_000_000,
+        last_activity_at=1_796_000_000_500,
+    )
+
+    projects = group_sessions(load_sessions(db))
+
+    assert [p.name for p in projects] == ["alpha", "beta"]
+    alpha, beta = projects
+    session = alpha.sessions[0]
+    assert (session.created_at, session.last_activity_at) == (
+        1_796_925_771_000,
+        1_796_925_780_000,
+    )
+    assert alpha.last_activity_at == 1_796_925_780_000
+    assert beta.last_activity_at == 1_796_000_000_500
+
+
+def test_epoch_ms_cutoff_boundary(workdir):
+    """Just under ``1e12`` is seconds; ``1e12`` itself is already ms."""
+    from conftest import insert_session
+    from devin_internals.fixtures import create_sessions_db
+
+    db = create_sessions_db(workdir / "edge.db", n_sessions=0)
+    for sid, ts, wd in (
+        ("below", 999_999_999_999, "alpha"),
+        ("at", 1_000_000_000_000, "beta"),
+    ):
+        insert_session(
+            db,
+            sid=sid,
+            working_directory=str(workdir / wd),
+            created_at=ts,
+            last_activity_at=ts,
+        )
+
+    projects = {p.name: p for p in group_sessions(load_sessions(db))}
+
+    assert projects["alpha"].last_activity_at == 999_999_999_999_000
+    assert projects["beta"].last_activity_at == 1_000_000_000_000

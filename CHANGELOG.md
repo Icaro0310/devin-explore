@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fix** — `devin-pm` reads Linux CLI stores' epoch-*seconds* session
+  timestamps as seconds: `group_sessions` normalizes them to ms with the
+  spec's `< 1e12` discriminator, so `status` / `report` / `digest` no
+  longer show `1970-01-21` or drop those sessions from time windows.
 - **CI** — `actions/checkout` bumped from `@v4` to `@v7`
   in `smoke-windows.yml` (Dependabot).
 - **CI** — `auto-approve` caller repinned to `pr-approve` `@v1.17`

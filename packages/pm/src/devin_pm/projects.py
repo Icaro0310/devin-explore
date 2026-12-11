@@ -20,7 +20,7 @@ import os
 import re
 import sys
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from devin_internals.parsers import Session, SessionsStore
@@ -166,15 +166,35 @@ class Project:
         return sum(values) if values else None
 
 
+# Linux CLI stores write epoch seconds where Windows writes ms; the spec's
+# normative discriminator is ``< 1e12`` (SESSION-SURFACES §6.1).
+_EPOCH_MS_CUTOFF = 1_000_000_000_000
+
+
+def _epoch_ms(value: int) -> int:
+    return value * 1000 if value < _EPOCH_MS_CUTOFF else value
+
+
+def _with_ms_timestamps(session: Session | GuiSession) -> Session | GuiSession:
+    if not isinstance(session, Session):
+        return session
+    return replace(
+        session,
+        created_at=_epoch_ms(session.created_at),
+        last_activity_at=_epoch_ms(session.last_activity_at),
+    )
+
+
 def group_sessions(sessions: Iterable[Session | GuiSession]) -> list[Project]:
     """Group sessions by (normalized) ``working_directory``.
 
     The grouping key is :func:`normalize_path` — Windows, MSYS/Cygwin and
-    WSL-UNC spellings of one directory fold together. Returns projects
-    sorted by last activity, most recent first.
+    WSL-UNC spellings of one directory fold together. CLI session
+    timestamps are normalized to epoch ms. Returns projects sorted by last
+    activity, most recent first.
     """
     groups: dict[str, list[Session | GuiSession]] = {}
-    for session in sessions:
+    for session in map(_with_ms_timestamps, sessions):
         groups.setdefault(
             normalize_path(session.working_directory), []
         ).append(session)
